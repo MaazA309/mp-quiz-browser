@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MP Quiz</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Source+Sans+3:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #12161d;
+    --panel: #191f29;
+    --line: #2a323f;
+    --ink: #eee9df;
+    --ink-dim: #8891a0;
+    --amber: #e2a33d;
+    --amber-dim: #6b5327;
+    --good: #4f9b74;
+    --bad: #c15c52;
+  }
+  *{ box-sizing: border-box; }
+  html,body{
+    margin:0;
+    min-height:100vh;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Source Sans 3', sans-serif;
+  }
+  body{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding: 32px 16px;
+  }
+  .display{
+    font-family: 'Barlow Condensed', sans-serif;
+    font-weight: 700;
+  }
+  .wrap{
+    width:100%;
+    max-width: 560px;
+  }
+  header{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    margin-bottom: 22px;
+  }
+  header h1{
+    font-family:'Barlow Condensed', sans-serif;
+    font-weight:700;
+    font-size: 30px;
+    letter-spacing: 0.01em;
+    margin:0;
+  }
+  header .progress-label{
+    color: var(--ink-dim);
+    font-size: 15px;
+  }
+  .panel{
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 28px 28px 24px;
+  }
+  .timerbar-track{
+    height: 5px;
+    width:100%;
+    background: var(--line);
+    border-radius: 3px;
+    overflow:hidden;
+    margin-bottom: 22px;
+  }
+  .timerbar-fill{
+    height:100%;
+    background: var(--amber);
+    width:100%;
+    transition: width 1s linear, background-color .3s ease;
+  }
+  .timerbar-fill.urgent{ background: var(--bad); }
+  .qtext{
+    font-size: 21px;
+    line-height: 1.4;
+    margin: 0 0 22px;
+    max-width: 44ch;
+  }
+  .options{
+    display:flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .opt{
+    display:flex;
+    align-items:center;
+    gap: 14px;
+    text-align:left;
+    background: transparent;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 13px 16px;
+    color: var(--ink);
+    font-family: 'Source Sans 3', sans-serif;
+    font-size: 16px;
+    cursor: pointer;
+    transition: border-color .15s ease, background-color .15s ease;
+  }
+  .opt:hover:not(:disabled){
+    border-color: var(--amber);
+    background: rgba(226,163,61,0.06);
+  }
+  .opt:disabled{ cursor: default; }
+  .opt .letter{
+    font-family:'Barlow Condensed', sans-serif;
+    font-weight:700;
+    font-size: 17px;
+    color: var(--ink-dim);
+    width: 20px;
+    flex-shrink:0;
+  }
+  .opt.correct{
+    border-color: var(--good);
+    background: rgba(79,155,116,0.12);
+  }
+  .opt.correct .letter{ color: var(--good); }
+  .opt.wrong{
+    border-color: var(--bad);
+    background: rgba(193,92,82,0.12);
+  }
+  .opt.wrong .letter{ color: var(--bad); }
+  .opt.dim{ opacity: 0.45; }
+
+  .feedback-row{
+    margin-top: 18px;
+    min-height: 24px;
+    font-size: 15px;
+    color: var(--ink-dim);
+  }
+  .feedback-row.correct{ color: var(--good); }
+  .feedback-row.wrong{ color: var(--bad); }
+
+  .nextbtn{
+    margin-top: 18px;
+    width:100%;
+    background: var(--amber);
+    color: #1a1409;
+    border: none;
+    border-radius: 8px;
+    padding: 13px 16px;
+    font-family:'Source Sans 3', sans-serif;
+    font-weight:600;
+    font-size: 16px;
+    cursor: pointer;
+    display:none;
+  }
+  .nextbtn:hover{ filter: brightness(1.06); }
+
+  /* Results screen */
+  .results{ display:none; text-align:center; }
+  .results .bignum{
+    font-family:'Barlow Condensed', sans-serif;
+    font-weight:700;
+    font-size: 76px;
+    line-height: 1;
+    color: var(--amber);
+    margin: 6px 0 2px;
+  }
+  .results .bignum span{
+    font-size: 30px;
+    color: var(--ink-dim);
+  }
+  .results .pct{
+    color: var(--ink-dim);
+    font-size: 16px;
+    margin-bottom: 6px;
+  }
+  .results .verdict{
+    font-size: 19px;
+    margin: 18px 0 26px;
+  }
+  .restartbtn{
+    background: transparent;
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px 20px;
+    font-family:'Source Sans 3', sans-serif;
+    font-weight:600;
+    font-size: 15px;
+    cursor: pointer;
+  }
+  .restartbtn:hover{ border-color: var(--amber); }
+
+  .quizbody{ display:block; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <h1>MP Quiz</h1>
+    <span class="progress-label" id="progressLabel">Question 1 of 10</span>
+  </header>
+
+  <div class="panel">
+
+    <div class="quizbody" id="quizbody">
+      <div class="timerbar-track">
+        <div class="timerbar-fill" id="timerFill"></div>
+      </div>
+
+      <p class="qtext" id="qtext"></p>
+
+      <div class="options" id="options"></div>
+
+      <p class="feedback-row" id="feedbackRow"></p>
+
+      <button class="nextbtn" id="nextBtn">Next question</button>
+    </div>
+
+    <div class="results" id="results">
+      <div class="bignum" id="bignum">0<span>/10</span></div>
+      <div class="pct" id="pctLabel">0%</div>
+      <div class="verdict" id="verdict"></div>
+      <button class="restartbtn" id="restartBtn">Play again</button>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const QUESTIONS = [
+  { q: "What is the largest organ in the human body?", opts: ["Heart","Liver","Skin","Lungs"], answer: 2 },
+  { q: "Which country has the most natural lakes in the world?", opts: ["Russia","Canada","United States","Finland"], answer: 1 },
+  { q: "Who painted the Mona Lisa?", opts: ["Vincent van Gogh","Pablo Picasso","Leonardo da Vinci","Michelangelo"], answer: 2 },
+  { q: "What element does the chemical symbol Au represent?", opts: ["Silver","Gold","Copper","Aluminum"], answer: 1 },
+  { q: "Which planet is known as the Red Planet?", opts: ["Venus","Jupiter","Mars","Mercury"], answer: 2 },
+  { q: "In which country were the first modern Olympic Games held in 1896?", opts: ["France","Italy","Greece","United Kingdom"], answer: 2 },
+  { q: "What is the capital city of Australia?", opts: ["Sydney","Melbourne","Brisbane","Canberra"], answer: 3 },
+  { q: "What is the hardest naturally occurring substance on Earth?", opts: ["Iron","Diamond","Quartz","Granite"], answer: 1 },
+  { q: "Which ocean is the largest by surface area?", opts: ["Atlantic Ocean","Indian Ocean","Pacific Ocean","Arctic Ocean"], answer: 2 },
+  { q: "How many total bones are in the adult human body?", opts: ["186","206","216","226"], answer: 1 },
+];
+
+const TIME_LIMIT = 15;
+const LETTERS = ["A","B","C","D"];
+
+let current = 0;
+let score = 0;
+let timeLeft = TIME_LIMIT;
+let timerHandle = null;
+let answered = false;
+
+const progressLabel = document.getElementById('progressLabel');
+const timerFill = document.getElementById('timerFill');
+const qtext = document.getElementById('qtext');
+const optionsEl = document.getElementById('options');
+const feedbackRow = document.getElementById('feedbackRow');
+const nextBtn = document.getElementById('nextBtn');
+const quizbody = document.getElementById('quizbody');
+const resultsEl = document.getElementById('results');
+const bignum = document.getElementById('bignum');
+const pctLabel = document.getElementById('pctLabel');
+const verdict = document.getElementById('verdict');
+const restartBtn = document.getElementById('restartBtn');
+
+function loadQuestion(){
+  answered = false;
+  timeLeft = TIME_LIMIT;
+  feedbackRow.textContent = '';
+  feedbackRow.className = 'feedback-row';
+  nextBtn.style.display = 'none';
+
+  const item = QUESTIONS[current];
+  progressLabel.textContent = `Question ${current + 1} of ${QUESTIONS.length}`;
+  qtext.textContent = item.q;
+
+  optionsEl.innerHTML = '';
+  item.opts.forEach((optText, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'opt';
+    btn.innerHTML = `<span class="letter">${LETTERS[i]}</span><span>${optText}</span>`;
+    btn.addEventListener('click', () => selectAnswer(i));
+    optionsEl.appendChild(btn);
+  });
+
+  timerFill.style.transition = 'none';
+  timerFill.style.width = '100%';
+  timerFill.classList.remove('urgent');
+  // force reflow so the transition re-applies next tick
+  void timerFill.offsetWidth;
+  timerFill.style.transition = 'width 1s linear, background-color .3s ease';
+
+  clearInterval(timerHandle);
+  timerHandle = setInterval(tick, 1000);
+}
+
+function tick(){
+  timeLeft -= 1;
+  const pct = Math.max(0, (timeLeft / TIME_LIMIT) * 100);
+  timerFill.style.width = pct + '%';
+  if (timeLeft <= 5) timerFill.classList.add('urgent');
+
+  if (timeLeft <= 0){
+    clearInterval(timerHandle);
+    if (!answered) timeUp();
+  }
+}
+
+function timeUp(){
+  answered = true;
+  const item = QUESTIONS[current];
+  revealAnswer(null, item.answer);
+  feedbackRow.textContent = `Time's up — correct answer: ${LETTERS[item.answer]}`;
+  feedbackRow.classList.add('wrong');
+  nextBtn.style.display = 'block';
+}
+
+function selectAnswer(i){
+  if (answered) return;
+  answered = true;
+  clearInterval(timerHandle);
+
+  const item = QUESTIONS[current];
+  const correct = i === item.answer;
+  if (correct) score++;
+
+  revealAnswer(i, item.answer);
+
+  feedbackRow.textContent = correct ? 'Correct!' : `Wrong — correct answer: ${LETTERS[item.answer]}`;
+  feedbackRow.classList.add(correct ? 'correct' : 'wrong');
+  nextBtn.style.display = 'block';
+}
+
+function revealAnswer(chosen, correctIdx){
+  const buttons = optionsEl.querySelectorAll('.opt');
+  buttons.forEach((btn, i) => {
+    btn.disabled = true;
+    if (i === correctIdx){
+      btn.classList.add('correct');
+    } else if (i === chosen){
+      btn.classList.add('wrong');
+    } else {
+      btn.classList.add('dim');
+    }
+  });
+}
+
+function nextQuestion(){
+  current++;
+  if (current >= QUESTIONS.length){
+    showResults();
+  } else {
+    loadQuestion();
+  }
+}
+
+function showResults(){
+  quizbody.style.display = 'none';
+  resultsEl.style.display = 'block';
+
+  const pct = Math.round((score / QUESTIONS.length) * 100);
+  bignum.innerHTML = `${score}<span>/${QUESTIONS.length}</span>`;
+  pctLabel.textContent = pct + '%';
+
+  let msg;
+  if (pct >= 80) msg = 'Excellent job!';
+  else if (pct >= 50) msg = 'Good job!';
+  else msg = 'Keep practicing!';
+  verdict.textContent = msg;
+}
+
+function restart(){
+  current = 0;
+  score = 0;
+  quizbody.style.display = 'block';
+  resultsEl.style.display = 'none';
+  loadQuestion();
+}
+
+nextBtn.addEventListener('click', nextQuestion);
+restartBtn.addEventListener('click', restart);
+
+loadQuestion();
+</script>
+
+</body>
+</html>
